@@ -1,11 +1,12 @@
 apply plugin: 'io.osrsx.plugin'
 
 osrsxPlugin {
-    id = 'ping'
-    group = 'com.example'
-    version = '1.0.0'
-    name = 'Ping'
-    description = 'Logs "pong" when started — the sample plugin.'
-    authors = ['Your Name']
-    tags = ['utility']
+    id = 'firemaker'
+    group = 'io.osrsx.plugins'
+    version = '1.1.0'
+    name = 'Firemaker'
+    description = 'Lights a configured log with a tinderbox.'
+    authors = ['osrsx']
+    tags = ['skilling', 'firemaking', 'processing']
+    requires 'skilling-lib:1.0.0'
 }
