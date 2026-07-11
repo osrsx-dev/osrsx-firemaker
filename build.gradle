@@ -2,6 +2,7 @@ apply plugin: 'io.osrsx.plugin'
 
 osrsxPlugin {
     id = 'firemaker'
+    main = 'io.osrsx.plugins.skilling.FiremakerPlugin'
     group = 'io.osrsx.plugins'
     version = '1.1.0'
     name = 'Firemaker'

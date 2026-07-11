@@ -6,7 +6,6 @@ import io.osrsx.api.Tile
 import io.osrsx.api.get
 import io.osrsx.config.PluginConfig
 import io.osrsx.plugin.HasOverlay
-import io.osrsx.plugin.PluginDescriptor
 import io.osrsx.plugin.ScriptGui
 import io.osrsx.script.Script
 import io.osrsx.script.ScriptDslPlugin
@@ -30,12 +29,6 @@ import kotlin.time.Duration.Companion.seconds
  * Still shows an alt-drag stats overlay ([SkillOverlay]) and honours stop-at-level / stop-after-minutes
  * targets via skilling-lib's [SkillStats] / [StopTargets]; the DSL data box mirrors the live status word.
  */
-@PluginDescriptor(
-    name = "Firemaker",
-    description = "Lights a configured log with a tinderbox.",
-    author = "osrsx",
-    tags = ["skilling", "firemaking", "processing"],
-)
 class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
 
     object Config : PluginConfig("firemaker") {
