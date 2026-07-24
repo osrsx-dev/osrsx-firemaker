@@ -53,13 +53,13 @@ class FiremakerPlugin : ScriptPlugin() {
 
     override fun script(): Script = script("Firemaking") {
         while (!isStopping) {
-            if (!login.isLoggedIn()) { login.login(); sleep(1500L); continue }
+            if (!login.isLoggedIn()) { act("login") { login.login() }; sleep(1500L); continue }
             if (coordination.shouldYield()) { sleep(1200L..2000L); continue } // yield to a higher-priority plugin
             stops.reason()?.let { log.i("stopping — $it"); releaseInput(); return@script }
             applyInputLock()
             if (breaks.onBreak()) { sleep(2000L..5000L); continue } // account-wide break: idle
-            walker.local.manageRun()
-            if (dialogues.inDialogue()) { dialogues.continueAuto(); sleep(600L..1000L); continue }
+            act("manage-run") { walker.local.manageRun() }
+            if (dialogues.inDialogue()) { act("dialogue-continue") { dialogues.continueAuto() }; sleep(600L..1000L); continue }
             if (Rng.chance(ANTIBAN_IDLE_CHANCE)) { sleep(1500L..4000L); continue } // antiban micro-idle
 
             if (me?.animation != IDLE) { report("lighting"); sleep(600L..1100L); continue } // a light is in progress
@@ -75,11 +75,11 @@ class FiremakerPlugin : ScriptPlugin() {
         report("lighting")
         val tile = myTile
         if (tile != null && fireOnTile(tile)) {
-            walker.local.walkStep(Tile(tile.x - 1, tile.y, tile.plane))
+            act("sidestep-west") { walker.local.walkStep(Tile(tile.x - 1, tile.y, tile.plane)) }
             sleep(500L..900L)
             return
         }
-        inventory.combine(TINDERBOX, Config.logs)
+        act("light-log") { inventory.combine(TINDERBOX, Config.logs) }
         sleep(900L..1500L)
         waitWhile(30.seconds) { me?.animation != IDLE } // idle out the light animation before the next log
     }
@@ -95,7 +95,7 @@ class FiremakerPlugin : ScriptPlugin() {
         if (!openBank()) return true
         if (TINDERBOX !in inventory) withdrawItem(TINDERBOX, 1)
         withdrawItem(Config.logs, 0) // 0 = All
-        bank.close()
+        act("close-bank") { bank.close() }
         sleep(600L..1000L)
         return true
     }
