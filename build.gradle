@@ -9,5 +9,5 @@ osrsxPlugin {
     description = 'Lights a configured log with a tinderbox.'
     authors = ['osrsx']
     tags = ['skilling', 'firemaking', 'processing']
-    requires 'skilling-lib:1.2.0'
+    requires 'skilling-lib:1.3.0'
 }
