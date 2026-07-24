@@ -1,14 +1,11 @@
 package io.osrsx.plugins.skilling
 
-import io.osrsx.api.BreakManager
-import io.osrsx.api.Skill
-import io.osrsx.api.Tile
-import io.osrsx.api.get
-import io.osrsx.config.PluginConfig
-import io.osrsx.plugin.HasOverlay
-import io.osrsx.plugin.ScriptGui
+import io.osrsx.api.player.Skill
+import io.osrsx.api.scene.Tile
+import io.osrsx.plugin.PluginSettings
+import io.osrsx.plugin.Gfx2D
 import io.osrsx.script.Script
-import io.osrsx.script.ScriptDslPlugin
+import io.osrsx.script.ScriptPlugin
 import io.osrsx.script.ScriptScope
 import io.osrsx.script.openBank
 import io.osrsx.script.script
@@ -21,7 +18,7 @@ import kotlin.time.Duration.Companion.seconds
  * fire so the next light isn't blocked by the fire underfoot. When out of logs it optionally banks and
  * withdraws a fresh inventory, else stops.
  *
- * Authored with the **Script DSL** ([ScriptDslPlugin]): the bot is one linear [script] body whose
+ * Authored with the **Script DSL** ([ScriptPlugin]): the bot is one linear [script] body whose
  * cooperative waits ([ScriptScope.sleep] / [waitWhile]) yield the loop thread between actions. The body
  * carries its own login/yield/stop/input-lock/run/dialogue/antiban scaffolding (the coroutine counterpart
  * of the old `SkillingLoop`) and drives banking through the handler builders ([openBank] / [withdrawItem]).
@@ -29,9 +26,9 @@ import kotlin.time.Duration.Companion.seconds
  * Still shows an alt-drag stats overlay ([SkillOverlay]) and honours stop-at-level / stop-after-minutes
  * targets via skilling-lib's [SkillStats] / [StopTargets]; the DSL data box mirrors the live status word.
  */
-class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
+class FiremakerPlugin : ScriptPlugin() {
 
-    object Config : PluginConfig("firemaker") {
+    object Config : PluginSettings("firemaker") {
         // Confine the log picker to real logs (the shared tier table) instead of the whole item catalogue.
         var logs by itemItem("logs", "Log name", "Logs", "Item name of the logs to burn",
             choices = SkillTiers.TREES.map { it.log }, browse = true)
@@ -43,13 +40,12 @@ class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
         var stopAfterMins by intItem("stopAfterMins", "Stop after (min)", 0, 0, 100_000, "Stop after this many minutes (0 = never)", "Stopping")
     }
 
-    override fun config() = Config
+    override fun settings() = Config
 
     private val stats by lazy { SkillStats(ctx, Skill.FIREMAKING) }
     private val stops by lazy {
         StopTargets(stats, level = { Config.stopAtLevel }, count = { 0 }, gp = { 0 }, minutes = { Config.stopAfterMins })
     }
-    private val breaks: BreakManager? get() = services.get<BreakManager>()
 
     override fun onScriptStart() { stats.start() }
 
@@ -57,13 +53,13 @@ class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
 
     override fun script(): Script = script("Firemaking") {
         while (!isStopping) {
-            if (!login.isLoggedIn()) { login.login(); sleep(1500L); continue }
+            if (!login.isLoggedIn()) { act("login") { login.login() }; sleep(1500L); continue }
             if (coordination.shouldYield()) { sleep(1200L..2000L); continue } // yield to a higher-priority plugin
             stops.reason()?.let { log.i("stopping — $it"); releaseInput(); return@script }
             applyInputLock()
-            if (breaks?.onBreak() == true) { sleep(2000L..5000L); continue } // account-wide break: idle
-            walking.manageRun()
-            if (dialogues.inDialogue()) { dialogues.continueAuto(); sleep(600L..1000L); continue }
+            if (breaks.onBreak()) { sleep(2000L..5000L); continue } // account-wide break: idle
+            act("manage-run") { walker.local.manageRun() }
+            if (dialogues.inDialogue()) { act("dialogue-continue") { dialogues.continueAuto() }; sleep(600L..1000L); continue }
             if (Rng.chance(ANTIBAN_IDLE_CHANCE)) { sleep(1500L..4000L); continue } // antiban micro-idle
 
             if (me?.animation != IDLE) { report("lighting"); sleep(600L..1100L); continue } // a light is in progress
@@ -79,11 +75,11 @@ class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
         report("lighting")
         val tile = myTile
         if (tile != null && fireOnTile(tile)) {
-            walking.walkStep(Tile(tile.x - 1, tile.y, tile.plane))
+            act("sidestep-west") { walker.local.walkStep(Tile(tile.x - 1, tile.y, tile.plane)) }
             sleep(500L..900L)
             return
         }
-        inventory.combine(TINDERBOX, Config.logs)
+        act("light-log") { inventory.combine(TINDERBOX, Config.logs) }
         sleep(900L..1500L)
         waitWhile(30.seconds) { me?.animation != IDLE } // idle out the light animation before the next log
     }
@@ -99,7 +95,7 @@ class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
         if (!openBank()) return true
         if (TINDERBOX !in inventory) withdrawItem(TINDERBOX, 1)
         withdrawItem(Config.logs, 0) // 0 = All
-        bank.close()
+        act("close-bank") { bank.close() }
         sleep(600L..1000L)
         return true
     }
@@ -118,9 +114,9 @@ class FiremakerPlugin : ScriptDslPlugin(), HasOverlay {
 
     private fun releaseInput() { if (input.isLocked()) input.unlock() }
 
-    override fun overlayTitle() = "Firemaking"
-
-    override fun onOverlay(gui: ScriptGui) = SkillOverlay.render(gui, stats)
+    override fun onPanel(gfx: Gfx2D) {
+        gfx.overlay("Firemaking") { g -> SkillOverlay.render(g, stats) }
+    }
 
     private companion object {
         const val TINDERBOX = "Tinderbox"
